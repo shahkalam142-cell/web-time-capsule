@@ -3,15 +3,20 @@ include 'koneksi.php';
 cek_login();
 
 $id_user = $_SESSION['id_pengguna'];
-$sql = "SELECT id_kapsul, judul_kapsul, kategori, 
+$is_admin = (($_SESSION['peran'] ?? '') === 'ADMIN');
+$sql = "SELECT id_kapsul, judul_kapsul, kategori, pembuat,
                TO_CHAR(tanggal_dibuat, 'DD Mon YYYY') AS tgl_buat,
                TO_CHAR(tanggal_buka, 'DD Mon YYYY') AS tgl_buka,
                status_kapsul, sisa_hari
-        FROM V_LAPORAN_KAPSUL 
-        WHERE id_pengguna = :id_u 
-        ORDER BY tanggal_buka ASC";
+        FROM V_LAPORAN_KAPSUL";
+if (!$is_admin) {
+    $sql .= " WHERE id_pengguna = :id_u";
+}
+$sql .= " ORDER BY tanggal_buka ASC";
 $stid = oci_parse($conn, $sql);
-oci_bind_by_name($stid, ':id_u', $id_user);
+if (!$is_admin) {
+    oci_bind_by_name($stid, ':id_u', $id_user);
+}
 oci_execute($stid);
 
 $daftar_kapsul = [];
@@ -96,6 +101,70 @@ while ($r = oci_fetch_assoc($stid)) {
         .nav-btn-danger:hover {
             background-color: #ef4444;
             color: #ffffff;
+        }
+        .nav-btn-optional {
+            background-color: transparent;
+            color: #ffffff;
+            border-style: dashed;
+        }
+        .nav-btn-optional:hover {
+            background-color: #ffffff;
+            color: #0369a1;
+        }
+        .admin-shortcuts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+        .admin-shortcut {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+            color: #1e293b;
+            text-decoration: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .admin-shortcut:hover {
+            transform: translateY(-2px);
+            border-color: #7dd3fc;
+            box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
+            text-decoration: none;
+        }
+        .admin-shortcut-icon {
+            display: inline-flex;
+            width: 46px;
+            height: 46px;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 13px;
+            background: #e0f2fe;
+            font-size: 1.35rem;
+        }
+        .admin-shortcut-copy {
+            flex: 1;
+        }
+        .admin-shortcut-copy strong {
+            display: block;
+            color: #0f172a;
+            font-size: 0.95rem;
+        }
+        .admin-shortcut-copy small {
+            display: block;
+            margin-top: 2px;
+            color: #64748b;
+            font-size: 0.78rem;
+        }
+        .admin-shortcut-arrow {
+            color: #0284c7;
+            font-size: 1.2rem;
+            font-weight: 700;
         }
 
         /* 3 Kartu Ringkasan Statistik */
@@ -211,6 +280,12 @@ while ($r = oci_fetch_assoc($stid)) {
             color: #64748b;
             margin-bottom: 16px;
         }
+        .cap-owner {
+            margin-top: -10px;
+            margin-bottom: 14px;
+            color: #475569;
+            font-size: 0.82rem;
+        }
         .cap-timebox {
             background: #f8fafc;
             border: 1px dashed #cbd5e1;
@@ -293,20 +368,55 @@ while ($r = oci_fetch_assoc($stid)) {
     <div class="hero-banner">
         <div>
             <h2>⏳ Halo, <?= htmlspecialchars($_SESSION['nama_lengkap']) ?>!</h2>
-            <p>Setiap kapsul menyimpan cerita hari ini untuk dibuka kembali di masa depan.</p>
+            <p><?= $is_admin
+                ? 'Kelola data dan pantau seluruh kapsul yang tersimpan.'
+                : 'Setiap kapsul menyimpan cerita hari ini untuk dibuka kembali di masa depan.' ?></p>
         </div>
-        <div class="nav-actions">
-            <a href="kapsul_tambah.php" class="nav-btn nav-btn-primary">+ Buat Kapsul Baru</a>
-            <a href="laporan.php" class="nav-btn">📊 Laporan & Rekap</a>
+        <nav class="nav-actions" aria-label="Navigasi utama">
+            <?php if ($is_admin): ?>
+                <a href="kapsul_tambah.php" class="nav-btn nav-btn-optional">+ Buat Kapsul</a>
+            <?php else: ?>
+                <a href="kapsul_tambah.php" class="nav-btn nav-btn-primary">+ Buat Kapsul Baru</a>
+                <a href="laporan.php" class="nav-btn">📊 Laporan & Rekap</a>
+            <?php endif; ?>
             <a href="logout.php" class="nav-btn nav-btn-danger">Logout</a>
-        </div>
+        </nav>
     </div>
+
+    <?php if ($is_admin): ?>
+        <section class="admin-shortcuts" aria-label="Menu administrator">
+            <a class="admin-shortcut" href="kategori.php">
+                <span class="admin-shortcut-icon" aria-hidden="true">🏷️</span>
+                <span class="admin-shortcut-copy">
+                    <strong>Kelola Kategori</strong>
+                    <small>Tambah, ubah, dan hapus kategori</small>
+                </span>
+                <span class="admin-shortcut-arrow" aria-hidden="true">→</span>
+            </a>
+            <a class="admin-shortcut" href="pengguna.php">
+                <span class="admin-shortcut-icon" aria-hidden="true">👥</span>
+                <span class="admin-shortcut-copy">
+                    <strong>Kelola Pengguna</strong>
+                    <small>Atur akun pengguna aplikasi</small>
+                </span>
+                <span class="admin-shortcut-arrow" aria-hidden="true">→</span>
+            </a>
+            <a class="admin-shortcut" href="laporan.php">
+                <span class="admin-shortcut-icon" aria-hidden="true">📊</span>
+                <span class="admin-shortcut-copy">
+                    <strong>Laporan & Rekap</strong>
+                    <small>Lihat status kapsul dan kategori</small>
+                </span>
+                <span class="admin-shortcut-arrow" aria-hidden="true">→</span>
+            </a>
+        </section>
+    <?php endif; ?>
 
     <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-icon" style="background:#e0f2fe; color:#0284c7;">📦</div>
             <div class="stat-info">
-                <span>Total Kapsul Saya</span>
+                <span><?= $is_admin ? 'Total Kapsul' : 'Total Kapsul Saya' ?></span>
                 <strong><?= count($daftar_kapsul) ?> Kapsul</strong>
             </div>
         </div>
@@ -333,16 +443,20 @@ while ($r = oci_fetch_assoc($stid)) {
     <?php endif; ?>
 
     <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">Galeri Kapsul Waktu Saya</h3>
+        <h3 style="margin:0;"><?= $is_admin ? 'Semua Kapsul Waktu' : 'Galeri Kapsul Waktu Saya' ?></h3>
         <span style="font-size:0.85rem; color:#64748b;">Diurutkan berdasarkan tanggal buka terdekat</span>
     </div>
 
     <?php if (count($daftar_kapsul) === 0): ?>
         <div class="empty-vault">
             <div style="font-size:40px; margin-bottom:10px;">⏳</div>
-            <h3>Belum Ada Kapsul Waktu</h3>
-            <p>Mulai simpan pesan, target, atau foto kenangan pertamamu sekarang.</p>
-            <a href="kapsul_tambah.php" class="nav-btn nav-btn-primary" style="margin-top:8px;">+ Buat Kapsul Pertama</a>
+            <h3><?= $is_admin ? 'Belum Ada Kapsul Tersimpan' : 'Belum Ada Kapsul Waktu' ?></h3>
+            <p><?= $is_admin
+                ? 'Kapsul yang dibuat pengguna akan tampil di halaman ini.'
+                : 'Mulai simpan pesan, target, atau foto kenangan pertamamu sekarang.' ?></p>
+            <?php if (!$is_admin): ?>
+                <a href="kapsul_tambah.php" class="nav-btn nav-btn-primary" style="margin-top:8px;">+ Buat Kapsul Pertama</a>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <div class="capsule-grid">
@@ -361,6 +475,9 @@ while ($r = oci_fetch_assoc($stid)) {
                     </div>
 
                     <div class="cap-title"><?= htmlspecialchars($row['JUDUL_KAPSUL']) ?></div>
+                    <?php if ($is_admin): ?>
+                        <div class="cap-owner">Pemilik: <?= htmlspecialchars($row['PEMBUAT'], ENT_QUOTES, 'UTF-8') ?></div>
+                    <?php endif; ?>
                     <div class="cap-created">Dibuat pada <?= $row['TGL_BUAT'] ?></div>
 
                     <div class="cap-timebox">
@@ -378,8 +495,10 @@ while ($r = oci_fetch_assoc($stid)) {
                     <a href="kapsul_buka.php?id=<?= $row['ID_KAPSUL'] ?>" class="cap-btn cap-btn-open">
                         <?= $is_open ? 'Baca Isi' : 'Lihat Segel' ?>
                     </a>
-                    <a href="kapsul_edit.php?id=<?= $row['ID_KAPSUL'] ?>" class="cap-btn cap-btn-edit">Ubah</a>
-                    <a href="kapsul_hapus.php?id=<?= $row['ID_KAPSUL'] ?>" class="cap-btn cap-btn-del" onclick="return confirm('Hapus kapsul ini?')">Hapus</a>
+                    <?php if (!$is_admin): ?>
+                        <a href="kapsul_edit.php?id=<?= $row['ID_KAPSUL'] ?>" class="cap-btn cap-btn-edit">Ubah</a>
+                        <a href="kapsul_hapus.php?id=<?= $row['ID_KAPSUL'] ?>" class="cap-btn cap-btn-del" onclick="return confirm('Hapus kapsul ini?')">Hapus</a>
+                    <?php endif; ?>
                 </div>
             </div>
             <?php endforeach; ?>

@@ -1,24 +1,45 @@
 <?php
 include 'koneksi.php';
 
-$error = "";
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $username = trim($_POST['username']);
-    $password = trim($_POST['password']);
+$error = '';
+$username = '';
+$registered = isset($_GET['registered']) && $_GET['registered'] === '1';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
 
-    $sql = "SELECT id_pengguna, nama_lengkap FROM PENGGUNA WHERE username = :u AND password = :p";
+    $sql = "SELECT id_pengguna, nama_lengkap, password, peran FROM PENGGUNA WHERE username = :u";
     $stid = oci_parse($conn, $sql);
-    oci_bind_by_name($stid, ':u', $username);
-    oci_bind_by_name($stid, ':p', $password);
-    oci_execute($stid);
+    if ($stid) {
+        oci_bind_by_name($stid, ':u', $username);
+    }
 
-    if ($row = oci_fetch_assoc($stid)) {
-        $_SESSION['id_pengguna']  = $row['ID_PENGGUNA'];
-        $_SESSION['nama_lengkap'] = $row['NAMA_LENGKAP'];
-        header("Location: index.php");
-        exit;
+    if (!$stid || !oci_execute($stid)) {
+        $err = oci_error($stid ?: $conn);
+        error_log('Gagal memeriksa kredensial pengguna: ' . $err['message']);
+        $error = 'Login belum dapat diproses. Silakan coba kembali.';
     } else {
-        $error = "Username atau Password salah!";
+        $row = oci_fetch_assoc($stid);
+        if ($row) {
+            $stored_password = (string) $row['PASSWORD'];
+            $password_info = password_get_info($stored_password);
+            $password_valid = !empty($password_info['algo'])
+                ? password_verify($password, $stored_password)
+                : hash_equals($stored_password, $password);
+        } else {
+            $password_valid = false;
+        }
+
+        if ($row && $password_valid) {
+            session_regenerate_id(true);
+            $_SESSION['id_pengguna'] = $row['ID_PENGGUNA'];
+            $_SESSION['nama_lengkap'] = $row['NAMA_LENGKAP'];
+            $_SESSION['peran'] = $row['PERAN'];
+            header('Location: index.php');
+            exit;
+        }
+
+        $error = 'Username atau password salah.';
     }
 }
 ?>
@@ -147,6 +168,53 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         .btn-vault:hover .arrow-icon {
             transform: translateX(5px);
         }
+
+        .registration-notice {
+            margin-bottom: 18px;
+            padding: 11px 13px;
+            border: 1px solid #bbf7d0;
+            border-radius: 10px;
+            background: #f0fdf4;
+            color: #15803d;
+            font-size: 0.88rem;
+            text-align: left;
+        }
+
+        .register-prompt {
+            margin-top: 20px;
+            padding-top: 18px;
+            border-top: 1px solid #e2e8f0;
+            color: #64748b;
+            font-size: 0.88rem;
+            text-align: center;
+        }
+
+        .register-prompt p {
+            margin-bottom: 10px;
+        }
+
+        .btn-register {
+            display: flex;
+            width: 100%;
+            align-items: center;
+            justify-content: center;
+            padding: 11px 16px;
+            border: 1px solid #bae6fd;
+            border-radius: 11px;
+            background: #f0f9ff;
+            color: #0369a1;
+            font-size: 0.92rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .btn-register:hover {
+            transform: translateY(-1px);
+            border-color: #7dd3fc;
+            background: #e0f2fe;
+            text-decoration: none;
+        }
     </style>
 </head>
 <body class="login-page">
@@ -159,21 +227,32 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         </div>
 
         <?php if ($error): ?>
-            <div class="error-alert"><?= htmlspecialchars($error) ?></div>
+            <div class="error-alert" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
+        <?php endif; ?>
+
+        <?php if ($registered): ?>
+            <div class="registration-notice" role="status">Akun berhasil dibuat. Silakan masuk dengan username dan password baru.</div>
         <?php endif; ?>
 
         <form method="POST">
             <label for="username">Username</label>
-            <input type="text" id="username" name="username" placeholder="Masukkan username" required>
+            <input type="text" id="username" name="username" placeholder="Masukkan username"
+                   value="<?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?>" autocomplete="username" required>
 
             <label for="password">Password</label>
-            <input type="password" id="password" name="password" placeholder="Masukkan password" required>
+            <input type="password" id="password" name="password" placeholder="Masukkan password"
+                   autocomplete="current-password" required>
 
             <button type="submit" class="btn-vault">
                 <span>Masuk ke Brankas Waktu</span>
                 <span class="arrow-icon">➔</span>
             </button>
         </form>
+
+        <div class="register-prompt">
+            <p>Belum punya akun?</p>
+            <a class="btn-register" href="tambah_pengguna.php">Tambah Pengguna</a>
+        </div>
 
         <p style="text-align:center; margin-top:20px; margin-bottom:0; font-size:0.83rem; color:#64748b;">
             Akun uji coba: <b>andi</b> / <b>12345</b>

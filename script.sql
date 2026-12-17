@@ -14,7 +14,9 @@ CREATE TABLE PENGGUNA (
     id_pengguna   NUMBER PRIMARY KEY,
     username      VARCHAR2(50) UNIQUE NOT NULL,
     password      VARCHAR2(100) NOT NULL,
-    nama_lengkap  VARCHAR2(100) NOT NULL
+    nama_lengkap  VARCHAR2(100) NOT NULL,
+    peran         VARCHAR2(20) DEFAULT 'PENGGUNA' NOT NULL,
+    CONSTRAINT ck_pengguna_peran CHECK (peran IN ('ADMIN', 'PENGGUNA'))
 );
 
 CREATE TABLE KATEGORI (
@@ -105,6 +107,7 @@ INSERT INTO PENGGUNA (username, password, nama_lengkap) VALUES ('budi', '12345',
 INSERT INTO PENGGUNA (username, password, nama_lengkap) VALUES ('citra', '12345', 'Citra Lestari');
 INSERT INTO PENGGUNA (username, password, nama_lengkap) VALUES ('dimas', '12345', 'Dimas Anggara');
 INSERT INTO PENGGUNA (username, password, nama_lengkap) VALUES ('eka', '12345', 'Eka Putri');
+UPDATE PENGGUNA SET peran = 'ADMIN' WHERE username = 'andi';
 
 INSERT INTO KATEGORI (nama_kategori, deskripsi) VALUES ('Resolusi Tahunan', 'Target pencapaian tahun depan');
 INSERT INTO KATEGORI (nama_kategori, deskripsi) VALUES ('Kenangan Kuliah', 'Momen bersama teman kampus');
